@@ -61,6 +61,20 @@ where you cannot or will not install anything:
 
 ## Install
 
+### Prebuilt binary (x86-64 Linux)
+
+Each [GitHub release](https://github.com/horatiu-h/mini-cyberchef/releases) has a static musl binary that runs on
+any x86-64 Linux distribution, with no libraries needed:
+
+```sh
+gh release download --repo horatiu-h/mini-cyberchef --pattern 'mcc-linux-x86_64' --pattern SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+chmod +x mcc-linux-x86_64 && sudo mv mcc-linux-x86_64 /usr/local/bin/mcc
+mcc -V
+```
+
+The release also has `mcc-<version>-linux-x86_64.tar.gz` (the binary plus this README).
+
 ### Build once, copy anywhere
 
 ```sh

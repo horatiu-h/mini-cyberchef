@@ -1,0 +1,4 @@
+bin/
+*.o
+perf.data*
+gmon.out

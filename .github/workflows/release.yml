@@ -84,7 +84,7 @@ jobs:
           test "$(uname -m)" = "$ARCH"
           if [ "$RUNNER_OS" = Windows ]; then
             file bin/mcc.exe
-            file bin/mcc.exe | grep -q "PE32+ executable (console) x86-64"
+            file bin/mcc.exe | grep -qE "PE32\+ executable.*console.*x86-64"
             objdump -p bin/mcc.exe | grep "DLL Name" > dlls.txt
             cat dlls.txt
             # only DLLs that ship with Windows 10/11: no libgcc, libwinpthread or msys-2.0.dll

@@ -75,9 +75,26 @@ chmod +x mcc-linux-$ARCH && sudo mv mcc-linux-$ARCH /usr/local/bin/mcc
 mcc -V
 ```
 
-The release also has `mcc-<version>-linux-<arch>.tar.gz` (the binary plus this README). The binaries are built,
-tested and uploaded by `.github/workflows/release.yml` on native GitHub runners (`ubuntu-24.04` and
-`ubuntu-24.04-arm`); to rebuild one for an existing tag: `gh workflow run release.yml -f tag=v0.1.0 -f arch=aarch64`.
+On **macOS** (11 Big Sur or later) use `mcc-macos-arm64` (Apple Silicon) or `mcc-macos-x86_64` (Intel). Apple has no
+fully static executables, so these link only against `libSystem`, which every Mac has; nothing else is needed:
+
+```sh
+ARCH=$(uname -m)    # arm64 or x86_64
+gh release download --repo horatiu-h/mini-cyberchef --pattern "mcc-macos-$ARCH" --pattern SHA256SUMS
+grep " mcc-macos-$ARCH\$" SHA256SUMS | shasum -a 256 -c
+chmod +x mcc-macos-$ARCH && sudo mv mcc-macos-$ARCH /usr/local/bin/mcc
+mcc -V
+```
+
+The binaries are not signed by Apple. A file downloaded with a web browser is quarantined and Gatekeeper refuses to
+run it; clear that with `xattr -d com.apple.quarantine mcc-macos-$ARCH`. Downloads with `gh` or `curl` are not
+quarantined.
+
+Every release also has `mcc-<version>-<os>-<arch>.tar.gz` (the binary plus this README). The binaries are built,
+tested and uploaded by `.github/workflows/release.yml` on native GitHub runners (`ubuntu-24.04`, `ubuntu-24.04-arm`,
+`macos-15`, `macos-15-intel`); to rebuild some for an existing tag:
+`gh workflow run release.yml -f tag=v0.1.0 -f target=macos` (targets: `all`, `linux`, `macos`, `linux-x86_64`,
+`linux-aarch64`, `macos-arm64`, `macos-x86_64`).
 
 ### Build once, copy anywhere
 
@@ -88,7 +105,8 @@ scp bin/mcc server:/usr/local/bin/
 
 ### Build from source
 
-Requirements: `make` and a C compiler. For a truly portable binary, install musl:
+Requirements: `make` and a C compiler (on macOS: the Xcode Command Line Tools, `xcode-select --install`; `make` then
+builds with Apple clang). For a truly portable binary, install musl:
 
 ```sh
 sudo apt install build-essential musl-tools    # Debian/Ubuntu (musl-tools provides musl-gcc)

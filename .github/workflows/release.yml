@@ -1,0 +1,93 @@
+# Build static mcc binaries natively on x86_64 and arm64, test them, attach them to a release.
+#
+# Runs automatically when a release is published, or by hand:
+#   gh workflow run release.yml -f tag=v0.1.0 -f arch=aarch64
+name: release binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag to build and upload to (e.g. v0.1.0)"
+        required: true
+      arch:
+        description: "which binaries to (re)build"
+        type: choice
+        options: [all, x86_64, aarch64]
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      WANT: ${{ inputs.arch || 'all' }}
+      ARCH: ${{ matrix.arch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip architectures not requested
+        id: want
+        run: |
+          if [ "$WANT" = all ] || [ "$WANT" = "$ARCH" ]; then echo run=1 >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v7
+        if: steps.want.outputs.run
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Install musl and the tools the interop tests use
+        if: steps.want.outputs.run
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools xxd
+
+      - name: Build
+        if: steps.want.outputs.run
+        run: |
+          make CC=musl-gcc
+          test "$(uname -m)" = "$ARCH"
+          file bin/mcc
+          file bin/mcc | grep -q "statically linked"
+          bin/mcc -V | grep -qx "mcc ${TAG#v}"
+
+      - name: Test
+        if: steps.want.outputs.run
+        run: make test
+
+      - name: Package and upload to the release
+        if: steps.want.outputs.run
+        run: |
+          VER=${TAG#v}
+          mkdir -p dist/mcc-$VER-linux-$ARCH
+          cp bin/mcc dist/mcc-linux-$ARCH
+          cp bin/mcc README.md dist/mcc-$VER-linux-$ARCH/
+          tar -C dist -czf dist/mcc-$VER-linux-$ARCH.tar.gz mcc-$VER-linux-$ARCH
+          gh release upload "$TAG" --clobber dist/mcc-linux-$ARCH dist/mcc-$VER-linux-$ARCH.tar.gz
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Regenerate SHA256SUMS over every binary and tarball in the release
+        run: |
+          mkdir assets && cd assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'mcc-*'
+          sha256sum mcc-* | tee SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS

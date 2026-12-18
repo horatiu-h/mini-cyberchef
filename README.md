@@ -63,17 +63,21 @@ where you cannot or will not install anything:
 
 ### Prebuilt binary (x86-64 Linux)
 
-Each [GitHub release](https://github.com/horatiu-h/mini-cyberchef/releases) has a static musl binary that runs on
-any x86-64 Linux distribution, with no libraries needed:
+Each [GitHub release](https://github.com/horatiu-h/mini-cyberchef/releases) has static musl binaries for x86-64
+(`mcc-linux-x86_64`) and ARM64 (`mcc-linux-aarch64`: Raspberry Pi 4/5 with a 64-bit OS, AWS Graviton, Ampere, ...)
+that run on any Linux distribution, with no libraries needed:
 
 ```sh
-gh release download --repo horatiu-h/mini-cyberchef --pattern 'mcc-linux-x86_64' --pattern SHA256SUMS
+ARCH=$(uname -m)    # x86_64 or aarch64
+gh release download --repo horatiu-h/mini-cyberchef --pattern "mcc-linux-$ARCH" --pattern SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
-chmod +x mcc-linux-x86_64 && sudo mv mcc-linux-x86_64 /usr/local/bin/mcc
+chmod +x mcc-linux-$ARCH && sudo mv mcc-linux-$ARCH /usr/local/bin/mcc
 mcc -V
 ```
 
-The release also has `mcc-<version>-linux-x86_64.tar.gz` (the binary plus this README).
+The release also has `mcc-<version>-linux-<arch>.tar.gz` (the binary plus this README). The binaries are built,
+tested and uploaded by `.github/workflows/release.yml` on native GitHub runners (`ubuntu-24.04` and
+`ubuntu-24.04-arm`); to rebuild one for an existing tag: `gh workflow run release.yml -f tag=v0.1.0 -f arch=aarch64`.
 
 ### Build once, copy anywhere
 

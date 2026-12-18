@@ -622,7 +622,7 @@ static void read_file(const char *path, buf_t *b)
         read_all_fd(0, b, "stdin");
         return;
     }
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_BINARY);
     if (fd < 0)
         die("cannot open '%s': %s", path, strerror(errno));
     read_all_fd(fd, b, path);
@@ -716,6 +716,9 @@ int main(int argc, char **argv)
     recipe_t recipe = {0};
     buf_t rtext;
     buf_init(&rtext);
+#ifdef _WIN32
+    win_init();
+#endif
 
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -827,7 +830,7 @@ int main(int argc, char **argv)
     int fd = 1;
     const char *oname = "stdout";
     if (out_file && strcmp(out_file, "-")) {
-        fd = open(out_file, O_WRONLY | O_CREAT | O_CLOEXEC | (append ? O_APPEND : O_TRUNC), 0644);
+        fd = open(out_file, O_WRONLY | O_CREAT | O_CLOEXEC | O_BINARY | (append ? O_APPEND : O_TRUNC), 0644);
         if (fd < 0)
             die("cannot open '%s' for writing: %s", out_file, strerror(errno));
         oname = out_file;

@@ -9,7 +9,11 @@ MCC=$(cd "$(dirname "${1:-bin/mcc}")" && pwd)/$(basename "${1:-bin/mcc}")
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/bin"
-ln -s "$MCC" "$WORK/bin/mcc"
+case "$MCC" in
+    *.exe) cp "$MCC" "$WORK/bin/mcc.exe"                  # Windows (MSYS2 bash)
+           export MSYS2_ARG_CONV_EXCL="*" ;;              # pass /paths and /options to mcc unchanged
+    *) ln -s "$MCC" "$WORK/bin/mcc" ;;
+esac
 export PATH="$WORK/bin:$PATH"
 cd "$WORK" || exit 2
 

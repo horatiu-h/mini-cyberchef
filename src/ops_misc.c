@@ -1828,6 +1828,34 @@ static void magic_search(const buf_t *in, const char *recipe, int depth, int max
     }
 }
 
+#ifdef _WIN32
+/* no fork() on Windows: die()/fail() longjmp back here while g_die_jmp is set (memory an aborted
+ * operation allocated is leaked, which is bounded by the magic search) */
+static int magic_try(const char *opname, const buf_t *in, buf_t *out)
+{
+    const op_def *op = op_find(opname);
+    if (!op)
+        return 0;
+    jmp_buf jb;
+    buf_t o;
+    buf_init(&o);
+    const char *volatile saved_op = g_current_op;
+    if (setjmp(jb)) {
+        g_die_jmp = NULL;
+        g_current_op = saved_op;
+        return 0;
+    }
+    g_die_jmp = &jb;
+    args_t none = {0, NULL};
+    g_current_op = op->name;
+    op->fn(in, &o, &none);
+    g_die_jmp = NULL;
+    g_current_op = saved_op;
+    buf_put(out, o.p, o.n);
+    buf_free(&o);
+    return 1;
+}
+#else
 /* run an operation in a child process so that a failure (exit) does not abort the search */
 #include <sys/wait.h>
 #include <unistd.h>
@@ -1880,6 +1908,7 @@ static int magic_try(const char *opname, const buf_t *in, buf_t *out)
     }
     return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 }
+#endif
 
 static int cmp_magic(const void *x, const void *y)
 {

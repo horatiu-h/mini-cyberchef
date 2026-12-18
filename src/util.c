@@ -14,6 +14,10 @@
 #ifdef __linux__
 #include <sys/syscall.h>
 #endif
+#ifdef _WIN32
+#include <windows.h>
+#include <bcrypt.h>
+#endif
 
 const char *g_current_op = NULL;
 
@@ -153,6 +157,10 @@ char *buf_cstr(buf_t *b)
 void die(const char *fmt, ...)
 {
     va_list ap;
+#ifdef _WIN32
+    if (g_die_jmp) /* magic is trying an operation: report failure to it silently */
+        longjmp(*g_die_jmp, 1);
+#endif
     fflush(stdout);
     fputs("mcc: ", stderr);
     va_start(ap, fmt);
@@ -165,6 +173,10 @@ void die(const char *fmt, ...)
 void fail(const char *fmt, ...)
 {
     va_list ap;
+#ifdef _WIN32
+    if (g_die_jmp)
+        longjmp(*g_die_jmp, 1);
+#endif
     fflush(stdout);
     if (g_current_op)
         fprintf(stderr, "mcc: %s: ", g_current_op);
@@ -180,6 +192,10 @@ void fail(const char *fmt, ...)
 void warnmsg(const char *fmt, ...)
 {
     va_list ap;
+#ifdef _WIN32
+    if (g_die_jmp) /* silent while magic tries operations, like the POSIX child with stderr on /dev/null */
+        return;
+#endif
     fputs("mcc: warning: ", stderr);
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
@@ -536,6 +552,14 @@ void rand_bytes(uint8_t *p, size_t n)
 #ifdef __APPLE__
     /* macOS/BSD: kernel CSPRNG, cannot fail; syscall() is deprecated there */
     arc4random_buf(p, n);
+#elif defined(_WIN32)
+    while (n) {
+        ULONG chunk = n > 0x40000000 ? 0x40000000 : (ULONG)n;
+        if (!BCRYPT_SUCCESS(BCryptGenRandom(NULL, p, chunk, BCRYPT_USE_SYSTEM_PREFERRED_RNG)))
+            die("BCryptGenRandom failed");
+        p += chunk;
+        n -= chunk;
+    }
 #else
     size_t got = 0;
 #if defined(__linux__) && defined(SYS_getrandom)

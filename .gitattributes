@@ -1,0 +1,3 @@
+# keep LF everywhere, also in Windows checkouts (CRLF breaks the bash test suite)
+* text=auto eol=lf
+*.exe binary

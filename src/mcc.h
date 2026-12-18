@@ -6,9 +6,15 @@
 #include <stdint.h>
 #include <stdarg.h>
 
+#include "compat.h"
+
 #define MCC_VERSION "0.1.0"
 
-#if defined(__GNUC__)
+#if defined(__MINGW32__)
+/* MinGW: check against C99 printf (the Makefile sets __USE_MINGW_ANSI_STDIO), not the Microsoft dialect */
+#define NORETURN __attribute__((noreturn))
+#define PRINTF_LIKE(f, a) __attribute__((format(gnu_printf, f, a)))
+#elif defined(__GNUC__)
 #define NORETURN __attribute__((noreturn))
 #define PRINTF_LIKE(f, a) __attribute__((format(printf, f, a)))
 #else

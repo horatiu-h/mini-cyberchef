@@ -4,7 +4,9 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <fnmatch.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -277,6 +279,11 @@ static int safe_path(const char *name)
 {
     if (!*name || name[0] == '/')
         return 0;
+#ifdef _WIN32
+    /* "..\\x", "C:x" and "x:stream" escape the target directory (or write alternate data streams) on Windows */
+    if (strchr(name, '\\') || strchr(name, ':'))
+        return 0;
+#endif
     const char *p = name;
     while (*p) {
         const char *e = strchr(p, '/');
@@ -322,7 +329,7 @@ static int extract_file(const char *dir, const char *name, const uint8_t *data, 
         return 0;
     }
     mkdirs(path);
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0644);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW | O_BINARY, 0644);
     if (fd < 0)
         fail("cannot create %s: %s", path, strerror(errno));
     size_t off = 0;

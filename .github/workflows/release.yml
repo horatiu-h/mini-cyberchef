@@ -1,4 +1,5 @@
-# Build mcc natively for Linux (x86_64, aarch64; static musl) and macOS (arm64, x86_64), test, attach to a release.
+# Build mcc natively for Linux (x86_64, aarch64; static musl), macOS (arm64, x86_64) and Windows (x86_64; static
+# MinGW-w64 UCRT64 .exe), test each on its own platform, attach to a release.
 #
 # Runs automatically when a release is published, or by hand:
 #   gh workflow run release.yml -f tag=v0.1.0 -f target=linux-aarch64
@@ -16,7 +17,7 @@ on:
       target:
         description: "which binaries to (re)build"
         type: choice
-        options: [all, linux, macos, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64]
+        options: [all, linux, macos, windows, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64, windows-x86_64]
         default: all
       ref:
         description: "source to build (default: the tag)"
@@ -34,11 +35,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: linux, arch: x86_64,  runner: ubuntu-24.04 }
-          - { os: linux, arch: aarch64, runner: ubuntu-24.04-arm }
-          - { os: macos, arch: arm64,   runner: macos-15 }
-          - { os: macos, arch: x86_64,  runner: macos-15-intel }
+          - { os: linux,   arch: x86_64,  runner: ubuntu-24.04,     shell: bash }
+          - { os: linux,   arch: aarch64, runner: ubuntu-24.04-arm, shell: bash }
+          - { os: macos,   arch: arm64,   runner: macos-15,         shell: bash }
+          - { os: macos,   arch: x86_64,  runner: macos-15-intel,   shell: bash }
+          - { os: windows, arch: x86_64,  runner: windows-2025,     shell: "msys2 {0}" }
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       WANT: ${{ inputs.target || 'all' }}
@@ -49,6 +54,7 @@ jobs:
     steps:
       - name: Skip targets not requested
         id: want
+        shell: bash
         run: |
           case "$WANT" in all|${{ matrix.os }}|"$TARGET") echo run=1 >> "$GITHUB_OUTPUT" ;; esac
 
@@ -56,6 +62,16 @@ jobs:
         if: steps.want.outputs.run
         with:
           ref: ${{ inputs.ref || env.TAG }}
+
+      - name: Install MSYS2 (UCRT64 gcc) and the tools the interop tests use
+        if: steps.want.outputs.run && matrix.os == 'windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit # MSYS2 first, then the runner's PATH (gh for the upload)
+          install: >-
+            make mingw-w64-ucrt-x86_64-gcc
+            openssl vim python gzip bzip2 xz unzip zip tar diffutils file
 
       - name: Install musl and the tools the interop tests use
         if: steps.want.outputs.run && matrix.os == 'linux'
@@ -66,6 +82,14 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then make CC=musl-gcc; else make; fi
           test "$(uname -m)" = "$ARCH"
+          if [ "$RUNNER_OS" = Windows ]; then
+            file bin/mcc.exe | tee /dev/stderr | grep -q "PE32+ executable (console) x86-64"
+            objdump -p bin/mcc.exe | grep "DLL Name" | tee /dev/stderr > dlls.txt
+            # only DLLs that ship with Windows 10/11: no libgcc, libwinpthread or msys-2.0.dll
+            ! grep -viE "DLL Name: (kernel32|advapi32|bcrypt|ucrtbase|msvcrt|api-ms-win-crt-[a-z0-9-]+)\.dll" dlls.txt
+            bin/mcc.exe -V | grep -qx "mcc ${TAG#v}"
+            exit 0
+          fi
           file bin/mcc
           if [ "$RUNNER_OS" = Linux ]; then
             file bin/mcc | grep -q "statically linked"
@@ -88,10 +112,18 @@ jobs:
         run: |
           VER=${TAG#v}
           mkdir -p dist/mcc-$VER-$TARGET
-          cp bin/mcc dist/mcc-$TARGET
-          cp bin/mcc README.md dist/mcc-$VER-$TARGET/
-          tar -C dist -czf dist/mcc-$VER-$TARGET.tar.gz mcc-$VER-$TARGET
-          gh release upload "$TAG" --clobber dist/mcc-$TARGET dist/mcc-$VER-$TARGET.tar.gz
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp bin/mcc.exe dist/mcc-$TARGET.exe
+            cp bin/mcc.exe README.md dist/mcc-$VER-$TARGET/
+            (cd dist && zip -qr mcc-$VER-$TARGET.zip mcc-$VER-$TARGET)
+            files="dist/mcc-$TARGET.exe dist/mcc-$VER-$TARGET.zip"
+          else
+            cp bin/mcc dist/mcc-$TARGET
+            cp bin/mcc README.md dist/mcc-$VER-$TARGET/
+            tar -C dist -czf dist/mcc-$VER-$TARGET.tar.gz mcc-$VER-$TARGET
+            files="dist/mcc-$TARGET dist/mcc-$VER-$TARGET.tar.gz"
+          fi
+          gh release upload "$TAG" --clobber $files
 
   checksums:
     needs: build

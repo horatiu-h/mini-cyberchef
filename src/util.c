@@ -11,7 +11,9 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __linux__
 #include <sys/syscall.h>
+#endif
 
 const char *g_current_op = NULL;
 
@@ -531,8 +533,12 @@ double shannon_entropy(const uint8_t *p, size_t n)
 /* ---------- randomness ---------- */
 void rand_bytes(uint8_t *p, size_t n)
 {
+#ifdef __APPLE__
+    /* macOS/BSD: kernel CSPRNG, cannot fail; syscall() is deprecated there */
+    arc4random_buf(p, n);
+#else
     size_t got = 0;
-#ifdef SYS_getrandom
+#if defined(__linux__) && defined(SYS_getrandom)
     while (got < n) {
         long r = syscall(SYS_getrandom, p + got, n - got, 0);
         if (r <= 0) {
@@ -558,6 +564,7 @@ void rand_bytes(uint8_t *p, size_t n)
         }
         close(fd);
     }
+#endif
 }
 
 uint64_t rand_u64(void)

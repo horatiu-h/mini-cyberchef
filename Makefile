@@ -1,6 +1,7 @@
 # mini-cyberchef (mcc) - static, dependency-free CyberChef-like CLI
 #
-#   make            static binary using musl-gcc if available, else gcc -static (glibc)
+#   make            Linux: static binary using musl-gcc if available, else gcc -static (glibc)
+#                   macOS: Apple clang, linked only against libSystem (Apple has no static executables)
 #   make dynamic    regular dynamically linked build (for development)
 #   make debug      ASan + UBSan build (bin/mcc-debug)
 #   make test       run the test suite against bin/mcc
@@ -11,13 +12,29 @@ PREFIX  ?= /usr/local
 SRC     := $(wildcard src/*.c)
 HDR     := $(wildcard src/*.h)
 
-MUSL_CC := $(shell command -v musl-gcc 2>/dev/null)
-ifeq ($(origin CC),default)
-  ifneq ($(MUSL_CC),)
-    CC := musl-gcc
-  else
-    CC := gcc
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  # macOS supports no fully static executables; libSystem is present on every Mac
+  ifeq ($(origin CC),default)
+    CC := cc
   endif
+  STATIC   :=
+  STRIP    := strip -x
+  LINKDESC := dynamic, libSystem only
+  SANCC    := cc
+else
+  MUSL_CC := $(shell command -v musl-gcc 2>/dev/null)
+  ifeq ($(origin CC),default)
+    ifneq ($(MUSL_CC),)
+      CC := musl-gcc
+    else
+      CC := gcc
+    endif
+  endif
+  STATIC   := -static
+  STRIP    := strip
+  LINKDESC := static
+  SANCC    := gcc
 endif
 
 CSTD    := -std=gnu11
@@ -34,9 +51,9 @@ all: bin/mcc
 
 bin/mcc: $(SRC) $(HDR)
 	@mkdir -p bin
-	$(CC) $(CFLAGS) -static -o $@ $(SRC) $(LDFLAGS) $(LDLIBS)
-	@strip $@ 2>/dev/null || true
-	@echo "built $@ with $(CC) (static)"
+	$(CC) $(CFLAGS) $(STATIC) -o $@ $(SRC) $(LDFLAGS) $(LDLIBS)
+	@$(STRIP) $@ 2>/dev/null || true
+	@echo "built $@ with $(CC) ($(LINKDESC))"
 
 dynamic: $(SRC) $(HDR)
 	@mkdir -p bin
@@ -44,7 +61,7 @@ dynamic: $(SRC) $(HDR)
 
 debug: $(SRC) $(HDR)
 	@mkdir -p bin
-	gcc $(CSTD) $(WARN) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+	$(SANCC) $(CSTD) $(WARN) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
 	    -o bin/mcc-debug $(SRC) $(LDLIBS)
 
 test: bin/mcc

@@ -1,7 +1,8 @@
-# Build static mcc binaries natively on x86_64 and arm64, test them, attach them to a release.
+# Build mcc natively for Linux (x86_64, aarch64; static musl) and macOS (arm64, x86_64), test, attach to a release.
 #
 # Runs automatically when a release is published, or by hand:
-#   gh workflow run release.yml -f tag=v0.1.0 -f arch=aarch64
+#   gh workflow run release.yml -f tag=v0.1.0 -f target=linux-aarch64
+#   gh workflow run release.yml -f tag=v0.1.0 -f target=macos -f ref=main   (build from another commit)
 name: release binaries
 
 on:
@@ -10,13 +11,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "release tag to build and upload to (e.g. v0.1.0)"
+        description: "release tag to upload to (e.g. v0.1.0)"
         required: true
-      arch:
+      target:
         description: "which binaries to (re)build"
         type: choice
-        options: [all, x86_64, aarch64]
+        options: [all, linux, macos, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64]
         default: all
+      ref:
+        description: "source to build (default: the tag)"
+        required: false
 
 permissions:
   contents: write
@@ -30,38 +34,47 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
+          - { os: linux, arch: x86_64,  runner: ubuntu-24.04 }
+          - { os: linux, arch: aarch64, runner: ubuntu-24.04-arm }
+          - { os: macos, arch: arm64,   runner: macos-15 }
+          - { os: macos, arch: x86_64,  runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      WANT: ${{ inputs.arch || 'all' }}
+      WANT: ${{ inputs.target || 'all' }}
+      TARGET: ${{ matrix.os }}-${{ matrix.arch }}
       ARCH: ${{ matrix.arch }}
       GH_TOKEN: ${{ github.token }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0" # oldest macOS the binaries run on (first arm64 release)
     steps:
-      - name: Skip architectures not requested
+      - name: Skip targets not requested
         id: want
         run: |
-          if [ "$WANT" = all ] || [ "$WANT" = "$ARCH" ]; then echo run=1 >> "$GITHUB_OUTPUT"; fi
+          case "$WANT" in all|${{ matrix.os }}|"$TARGET") echo run=1 >> "$GITHUB_OUTPUT" ;; esac
 
       - uses: actions/checkout@v7
         if: steps.want.outputs.run
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.ref || env.TAG }}
 
       - name: Install musl and the tools the interop tests use
-        if: steps.want.outputs.run
+        if: steps.want.outputs.run && matrix.os == 'linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools xxd
 
       - name: Build
         if: steps.want.outputs.run
         run: |
-          make CC=musl-gcc
+          if [ "$RUNNER_OS" = Linux ]; then make CC=musl-gcc; else make; fi
           test "$(uname -m)" = "$ARCH"
           file bin/mcc
-          file bin/mcc | grep -q "statically linked"
+          if [ "$RUNNER_OS" = Linux ]; then
+            file bin/mcc | grep -q "statically linked"
+          else
+            otool -L bin/mcc
+            # only libSystem may be linked, nothing that a stock Mac lacks
+            test "$(otool -L bin/mcc | tail -n +2 | grep -vc /usr/lib/libSystem)" = 0
+            otool -l bin/mcc | grep -A3 LC_BUILD_VERSION | grep -q "minos $MACOSX_DEPLOYMENT_TARGET"
+          fi
           bin/mcc -V | grep -qx "mcc ${TAG#v}"
 
       - name: Test
@@ -70,13 +83,15 @@ jobs:
 
       - name: Package and upload to the release
         if: steps.want.outputs.run
+        env:
+          COPYFILE_DISABLE: 1 # no AppleDouble ._ files in the macOS tarball
         run: |
           VER=${TAG#v}
-          mkdir -p dist/mcc-$VER-linux-$ARCH
-          cp bin/mcc dist/mcc-linux-$ARCH
-          cp bin/mcc README.md dist/mcc-$VER-linux-$ARCH/
-          tar -C dist -czf dist/mcc-$VER-linux-$ARCH.tar.gz mcc-$VER-linux-$ARCH
-          gh release upload "$TAG" --clobber dist/mcc-linux-$ARCH dist/mcc-$VER-linux-$ARCH.tar.gz
+          mkdir -p dist/mcc-$VER-$TARGET
+          cp bin/mcc dist/mcc-$TARGET
+          cp bin/mcc README.md dist/mcc-$VER-$TARGET/
+          tar -C dist -czf dist/mcc-$VER-$TARGET.tar.gz mcc-$VER-$TARGET
+          gh release upload "$TAG" --clobber dist/mcc-$TARGET dist/mcc-$VER-$TARGET.tar.gz
 
   checksums:
     needs: build

@@ -83,8 +83,10 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then make CC=musl-gcc; else make; fi
           test "$(uname -m)" = "$ARCH"
           if [ "$RUNNER_OS" = Windows ]; then
-            file bin/mcc.exe | tee /dev/stderr | grep -q "PE32+ executable (console) x86-64"
-            objdump -p bin/mcc.exe | grep "DLL Name" | tee /dev/stderr > dlls.txt
+            file bin/mcc.exe
+            file bin/mcc.exe | grep -q "PE32+ executable (console) x86-64"
+            objdump -p bin/mcc.exe | grep "DLL Name" > dlls.txt
+            cat dlls.txt
             # only DLLs that ship with Windows 10/11: no libgcc, libwinpthread or msys-2.0.dll
             ! grep -viE "DLL Name: (kernel32|advapi32|bcrypt|ucrtbase|msvcrt|api-ms-win-crt-[a-z0-9-]+)\.dll" dlls.txt
             bin/mcc.exe -V | grep -qx "mcc ${TAG#v}"

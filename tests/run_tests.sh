@@ -121,7 +121,7 @@ fi
 mcc -s hello md5 -o out.txt && [ "$(cat out.txt)" = "5d41402abc4b2a76b9719d911017c592" ] && ok || bad "-o writes file"
 mcc -s x to_hex -a -o out.txt && [ "$(cat out.txt)" = "5d41402abc4b2a76b9719d911017c59278" ] && ok || bad "-a appends"
 [ "$(printf 'a\nb\n' | mcc -l to_upper)" = "$(printf 'A\nB')" ] && ok || bad "-l per line"
-[ "$(mcc -s hi -n to_hex | od -An -c | tr -d ' ')" = "68 69\n" ] 2>/dev/null; [ "$(mcc -s hi -n to_hex | wc -l)" = "1" ] && ok || bad "-n newline"
+[ "$(mcc -s hi -n to_hex | od -An -c | tr -d ' ')" = "68 69\n" ] 2>/dev/null; [ "$(mcc -s hi -n to_hex | wc -l | tr -d " ")" = "1" ] && ok || bad "-n newline"
 [ "$(mcc -s hello 'To Upper case' 'TO-BASE64')" = "SEVMTE8=" ] && ok || bad "name normalisation"
 printf 'from_base64\n# comment\nto_upper\n' > r.txt
 [ "$(mcc -s aGk= -f r.txt)" = "HI" ] && ok || bad "-f recipe file"

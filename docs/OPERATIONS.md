@@ -582,7 +582,7 @@ args:    [cell_delimiter=,] [row_delimiter=\r\n]
 Array of objects/arrays to CSV
 
 examples:
-  $ mcc -s '[{"n":"x","v":1}]' 'json_to_csv(",", "\n")' | paste -sd' '
+  $ mcc -s '[{"n":"x","v":1}]' 'json_to_csv(",", "\n")' | paste -sd' ' -
     n,v x,1
 ```
 
@@ -713,9 +713,9 @@ args:    [delimiter=Line feed] [reverse=false] [order=Alphabetical (case sensiti
 Sort items split by a delimiter
 
 examples:
-  $ printf 'b\nc\na' | mcc sort | paste -sd,
+  $ printf 'b\nc\na' | mcc sort | paste -sd, -
     a,b,c
-  $ printf '10\n9\n100' | mcc 'sort("\n", false, Numeric)' | paste -sd,
+  $ printf '10\n9\n100' | mcc 'sort("\n", false, Numeric)' | paste -sd, -
     9,10,100
 ```
 
@@ -727,7 +727,7 @@ args:    [delimiter=Line feed] [display_count=false]
 Remove duplicate items (keeps first occurrence order)
 
 examples:
-  $ printf 'b\na\nb' | mcc unique | paste -sd,
+  $ printf 'b\na\nb' | mcc unique | paste -sd, -
     b,a
 ```
 
@@ -738,7 +738,7 @@ args:    [delimiter=Line feed] [number=10]  (or just: head(N))
 First N items (negative: all but the last N)
 
 examples:
-  $ seq 10 | mcc 'head(3)' | paste -sd,
+  $ seq 10 | mcc 'head(3)' | paste -sd, -
     1,2,3
 ```
 
@@ -749,7 +749,7 @@ args:    [delimiter=Line feed] [number=10]  (or just: tail(N))
 Last N items (negative: all but the first N)
 
 examples:
-  $ seq 10 | mcc 'tail(2)' | paste -sd,
+  $ seq 10 | mcc 'tail(2)' | paste -sd, -
     9,10
 ```
 
@@ -772,7 +772,7 @@ args:    [split_delimiter=,] [join_delimiter=\n]
 Replace one delimiter with another
 
 examples:
-  $ mcc -s 'a,b,c' 'split(",", "\n")' | paste -sd' '
+  $ mcc -s 'a,b,c' 'split(",", "\n")' | paste -sd' ' -
     a b c
 ```
 
@@ -842,7 +842,7 @@ args:    [position=Start|End] [length=5] [character=' ']
 Add padding to every line
 
 examples:
-  $ printf 'a\nb' | mcc 'pad_lines(Start, 3, "-")' | paste -sd,
+  $ printf 'a\nb' | mcc 'pad_lines(Start, 3, "-")' | paste -sd, -
     ---a,---b
 ```
 
@@ -854,7 +854,7 @@ args:    (none)
 Prefix each line with its number
 
 examples:
-  $ printf 'a\nb' | mcc add_line_numbers | paste -sd,
+  $ printf 'a\nb' | mcc add_line_numbers | paste -sd, -
     1 a,2 b
 ```
 
@@ -865,7 +865,7 @@ args:    (none)
 Remove leading line numbers
 
 examples:
-  $ printf '1 a\n2 b' | mcc remove_line_numbers | paste -sd,
+  $ printf '1 a\n2 b' | mcc remove_line_numbers | paste -sd, -
     a,b
 ```
 
@@ -903,9 +903,9 @@ args:    regex|builtin-name [output=List matches|List capture groups|List matche
 Run a regex (JS-like syntax). Built-in names: IPv4 address, Email address, URL, Domain, MAC address, UUID, Hash, Base64, ...
 
 examples:
-  $ printf 'a1 b22 c333' | mcc 'regex("[a-z](\d+)", "List capture groups")' | paste -sd,
+  $ printf 'a1 b22 c333' | mcc 'regex("[a-z](\d+)", "List capture groups")' | paste -sd, -
     1,22,333
-  $ echo 'hosts 10.0.0.1 and 10.0.0.2' | mcc 'regex(IPv4 address)' | paste -sd,
+  $ echo 'hosts 10.0.0.1 and 10.0.0.2' | mcc 'regex(IPv4 address)' | paste -sd, -
     10.0.0.1,10.0.0.2
 ```
 
@@ -975,7 +975,7 @@ args:    (none)
 Every upper/lower case permutation
 
 examples:
-  $ mcc -s ab get_all_casings | paste -sd,
+  $ mcc -s ab get_all_casings | paste -sd, -
     ab,Ab,aB,AB
 ```
 
@@ -1023,7 +1023,7 @@ args:    [display_total=false] [sort=false] [unique=false]
 Extract domain names
 
 examples:
-  $ echo 'visit www.example.com and mail.test.org' | mcc extract_domains | paste -sd,
+  $ echo 'visit www.example.com and mail.test.org' | mcc extract_domains | paste -sd, -
     www.example.com,mail.test.org
 ```
 
@@ -1035,7 +1035,7 @@ args:    [ipv4=true] [ipv6=false] [remove_local=false] [display_total=false] [so
 Extract IP addresses
 
 examples:
-  $ echo 'from 10.1.2.3 to 8.8.8.8' | mcc extract_ips | paste -sd,
+  $ echo 'from 10.1.2.3 to 8.8.8.8' | mcc extract_ips | paste -sd, -
     10.1.2.3,8.8.8.8
 ```
 
@@ -1058,7 +1058,7 @@ args:    [windows=true] [unix=true] [display_total=false] [sort=false] [unique=f
 Extract file paths
 
 examples:
-  $ echo 'see /etc/passwd and C:\Windows\System32\cmd.exe' | mcc extract_file_paths | paste -sd,
+  $ echo 'see /etc/passwd and C:\Windows\System32\cmd.exe' | mcc extract_file_paths | paste -sd, -
     /etc/passwd,C:\Windows\System32\cmd.exe
 ```
 
@@ -1069,7 +1069,7 @@ args:    [display_total=false] [sort=false] [unique=false]
 Extract dates (yyyy-mm-dd, dd/mm/yyyy, mm/dd/yyyy)
 
 examples:
-  $ echo 'on 2024-01-31 and 2023-12-25' | mcc extract_dates | paste -sd,
+  $ echo 'on 2024-01-31 and 2023-12-25' | mcc extract_dates | paste -sd, -
     2024-01-31,2023-12-25
 ```
 
@@ -1152,7 +1152,7 @@ args:    [include_network_info=true] [enumerate=false] [allow_large_ranges=false
 Describe/enumerate IPv4 CIDR blocks or ranges
 
 examples:
-  $ mcc -s 10.0.0.0/30 'parse_ip_range(false, true)' | paste -sd,
+  $ mcc -s 10.0.0.0/30 'parse_ip_range(false, true)' | paste -sd, -
     10.0.0.0,10.0.0.1,10.0.0.2,10.0.0.3
 ```
 

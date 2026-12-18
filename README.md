@@ -90,11 +90,27 @@ The binaries are not signed by Apple. A file downloaded with a web browser is qu
 run it; clear that with `xattr -d com.apple.quarantine mcc-macos-$ARCH`. Downloads with `gh` or `curl` are not
 quarantined.
 
-Every release also has `mcc-<version>-<os>-<arch>.tar.gz` (the binary plus this README). The binaries are built,
+On **Windows** (10 or 11, x64; also runs on Windows on ARM through x64 emulation) use `mcc-windows-x86_64.exe`: a
+static console program that needs no runtime installed. In PowerShell:
+
+```powershell
+gh release download --repo horatiu-h/mini-cyberchef --pattern mcc-windows-x86_64.exe --pattern SHA256SUMS
+(Get-FileHash mcc-windows-x86_64.exe -Algorithm SHA256).Hash.ToLower()   # compare with SHA256SUMS
+Rename-Item mcc-windows-x86_64.exe mcc.exe     # then put it in a folder on your PATH
+.\mcc.exe -V
+.\mcc.exe -s hello to_base64
+```
+
+Input and output are raw bytes (no CRLF translation), arguments and file names are UTF-8. Two Windows caveats:
+PowerShell before 7.4 (including Windows PowerShell 5.1) re-encodes a native program's output in `|` pipelines and `>`
+redirection, so for binary data there pass files with `-i` / `-o` (or use `cmd.exe` or PowerShell 7.4+); and a browser
+download may get a SmartScreen prompt, since the binary is not code-signed.
+
+Every release also has `mcc-<version>-<os>-<arch>.tar.gz` (`.zip` for Windows): the binary plus this README. The binaries are built,
 tested and uploaded by `.github/workflows/release.yml` on native GitHub runners (`ubuntu-24.04`, `ubuntu-24.04-arm`,
-`macos-15`, `macos-15-intel`); to rebuild some for an existing tag:
-`gh workflow run release.yml -f tag=v0.1.0 -f target=macos` (targets: `all`, `linux`, `macos`, `linux-x86_64`,
-`linux-aarch64`, `macos-arm64`, `macos-x86_64`).
+`macos-15`, `macos-15-intel`, `windows-2025` with MSYS2 UCRT64); to rebuild some for an existing tag:
+`gh workflow run release.yml -f tag=v0.1.0 -f target=windows` (targets: `all`, `linux`, `macos`, `windows`,
+`linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64`).
 
 ### Build once, copy anywhere
 
@@ -106,7 +122,9 @@ scp bin/mcc server:/usr/local/bin/
 ### Build from source
 
 Requirements: `make` and a C compiler (on macOS: the Xcode Command Line Tools, `xcode-select --install`; `make` then
-builds with Apple clang). For a truly portable binary, install musl:
+builds with Apple clang).
+On Windows: [MSYS2](https://www.msys2.org/), then in the UCRT64 shell `pacman -S make mingw-w64-ucrt-x86_64-gcc` and
+`make` (gives `bin/mcc.exe`). Cross-building from Linux: `make CC=x86_64-w64-mingw32-gcc`. For a truly portable binary, install musl:
 
 ```sh
 sudo apt install build-essential musl-tools    # Debian/Ubuntu (musl-tools provides musl-gcc)
